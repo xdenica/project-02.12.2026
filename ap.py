@@ -1,15 +1,7 @@
-import os
 import streamlit as st
 import pandas as pd
 
-# Защитен импорт на Google GenAI, за да се избегне срив при липса на библиотеката
-try:
-    from google import genai
-    GEMINI_AVAILABLE = True
-except ImportError:
-    GEMINI_AVAILABLE = False
-
-# Настройки на страницата (Трябва да е първата Streamlit команда)
+# Настройки на страницата
 st.set_page_config(
     page_title="Учителски Асистент", 
     page_icon="📚", 
@@ -17,33 +9,25 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# Персонализиран CSS дизайн за красив външен вид
+# Персонализиран CSS дизайн
 st.markdown("""
 <style>
-    /* Основни цветове и фон */
     .stApp {
         background-color: #f8f9fa;
     }
-    
-    /* Стил за заглавията */
     h1, h2, h3 {
         color: #1e3d59;
         font-family: 'Helvetica Neue', sans-serif;
     }
-    
-    /* Странична лента (Sidebar) */
     [data-testid="stSidebar"] {
         background-color: #1e3d59;
         color: white;
     }
-    
     [data-testid="stSidebar"] .stRadio label {
         color: white !important;
         font-weight: 500;
         font-size: 16px;
     }
-    
-    /* Бутони */
     .stButton>button {
         background-color: #17b978;
         color: white;
@@ -53,25 +37,15 @@ st.markdown("""
         font-weight: bold;
         transition: all 0.3s ease;
     }
-    
     .stButton>button:hover {
         background-color: #149360;
         box-shadow: 0 4px 12px rgba(23, 185, 120, 0.3);
     }
-    
-    /* Карти и контейнери */
     div.stExpander {
         border-radius: 10px;
         border: 1px solid #e0e0e0;
         background-color: white;
         box-shadow: 0 2px 5px rgba(0,0,0,0.05);
-    }
-    
-    /* Успешни съобщения */
-    .stSuccess {
-        background-color: #d4edda;
-        color: #155724;
-        border-radius: 8px;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -84,7 +58,76 @@ if 'grades' not in st.session_state:
 if 'lessons' not in st.session_state:
     st.session_state.lessons = []
 if 'messages' not in st.session_state:
-    st.session_state.messages = []
+    st.session_state.messages = [
+        {"role": "assistant", "content": "Здравейте! Аз съм вашият учителски асистент. Мога да ви помогна с идеи за уроци, тестове, методики, както и да направя справка за вашите ученици и оценки. Как мога да помогна днес?"}
+    ]
+
+# Функция за интелигентни отговори на чатбота без външно API
+def get_teacher_bot_response(prompt):
+    text = prompt.lower()
+    
+    # Справка за ученици
+    if any(word in text for word in ["ученици", "списък", "клас", "колко ученика"]):
+        count = len(st.session_state.students)
+        if count == 0:
+            return "В момента нямате добавени ученици. Можете да ги добавите от секция **👥 Ученици**."
+        students_list = ", ".join(st.session_state.students)
+        return f"Имате регистрирани **{count}** ученици: {students_list}."
+
+    # Справка за оценки и среден успех
+    if any(word in text for word in ["оценки", "успех", "среден", "дневник"]):
+        if not st.session_state.grades:
+            return "Все още няма въведени оценки. Отидете в **📝 Оценки**, за да добавите."
+        df = pd.DataFrame(st.session_state.grades)
+        avg = df["Оценка"].mean()
+        return f"Общият брой въведени оценки е **{len(df)}**, а средният успех на класа е **{avg:.2f}**."
+
+    # Справка за уроци
+    if any(word in text for word in ["уроци", "план", "програма", "предстоящи"]):
+        if not st.session_state.lessons:
+            return "Нямате планирани уроци. Можете да създадете план в секция **📖 Уроци**."
+        lessons_info = "\n".join([f"- **{l['Дата']}**: {l['Тема']}" for l in st.session_state.lessons])
+        return f"Ето вашите планирани уроци:\n{lessons_info}"
+
+    # Помощ за структура на урок
+    if any(word in text for word in ["структура", "как да направя урок", "методика", "идея за урок"]):
+        return (
+            "Ето една ефективна структура за 45-минутен интерактивен урок:\n"
+            "1. **Загрявка (5 мин):** Кратък въпрос, загадка или бърз преговор.\n"
+            "2. **Нов материал (15 мин):** Обяснение с визуални примери и реални ситуации.\n"
+            "3. **Практическа работа / Групова задача (15 мин):** Учениците работят по двойки или в екип.\n"
+            "4. **Обратна връзка и обобщение (10 мин):** Кратък куиз или въпроси за проверка на наученото."
+        )
+
+    # Помощ за тест или изпитване
+    if any(word in text for word in ["тест", "контролно", "изпитване", "въпроси"]):
+        return (
+            "Съвет за балансирано контролно или тест:\n"
+            "- **50%** въпроси с избираем отговор (проверка на основни знания)\n"
+            "- **30%** задачи с кратък свободен отговор (разбиране и прилагане)\n"
+            "- **20%** казус или творческа задача (критично мислене)\n"
+            "Това дава шанс на всички ученици да покажат какво знаят, като същевременно отличава отличниците."
+        )
+
+    # Мотивация и дисциплина
+    if any(word in text for word in ["дисциплина", "внимание", "шум", "мотивация", "трудни ученици"]):
+        return (
+            "Три изпитани техники за задържане на вниманието в час:\n"
+            "- **Правилото на 10-те минути:** Сменяйте дейността на всеки 10-12 минути (слушане → писане → дискусия).\n"
+            "- **Точна роля:** Дайте отговорна задача на най-активните или разсеяни ученици.\n"
+            "- **Позитивна обратна връзка:** Отбелязвайте публично малките успехи, а забележките правете насаме."
+        )
+
+    # Поздрав
+    if any(word in text for word in ["здравей", "здрасти", "привет", "добър ден"]):
+        return "Здравейте! Готов съм да ви съдействам с организацията на часовете, идеи за тестове или справка за класа."
+
+    # Общ полезен отговор
+    return (
+        "Мога да ви помогна със следните неща:\n"
+        "- **Справки от дневника:** Попитайте ме *„Колко ученици имам?“*, *„Какъв е средният успех?“* или *„Какви уроци имам?“*\n"
+        "- **Педагогически съвети:** Попитайте за *„идея за урок“*, *„структура на тест“* или *„техники за дисциплина и мотивация“*."
+    )
 
 # Странично меню за навигация
 st.sidebar.title("📚 Меню")
@@ -92,56 +135,22 @@ menu = st.sidebar.radio("Изберете секция:", ["🤖 Чатбот", 
 
 if menu == "🤖 Чатбот":
     st.title("🤖 Чатбот Асистент за Учители")
-    st.markdown("Задайте въпрос относно преподаването, методики или административни задачи.")
-    
-    if not GEMINI_AVAILABLE:
-        st.error("⚠️ Библиотеката `google-genai` не е инсталирана или листвана в `requirements.txt`. Моля, добавете `google-genai` към вашите изисквания в Streamlit Cloud.")
-    else:
-        # Вземане на API ключа от системните променливи или чрез поле за въвеждане
-        api_key = os.environ.get("GEMINI_API_KEY")
+    st.markdown("Попитайте за идеи за уроци, тестове, дисциплина или направете бърза справка за вашите ученици и оценки.")
+
+    # Показване на историята на чата
+    for message in st.session_state.messages:
+        with st.chat_message(message["role"]):
+            st.markdown(message["content"])
+
+    if prompt := st.chat_input("Напишете въпрос (напр. 'Какъв е средният успех?' или 'Идея за урок')..."):
+        st.session_state.messages.append({"role": "user", "content": prompt})
+        with st.chat_message("user"):
+            st.markdown(prompt)
         
-        if not api_key:
-            st.warning("⚠️ Моля, въведете вашия Gemini API ключ, за да може чатботът да отговаря.")
-            api_key = st.text_input("Gemini API Key:", type="password")
-
-        client = None
-        if api_key:
-            try:
-                client = genai.Client(api_key=api_key)
-            except Exception as e:
-                st.error(f"Грешка при инициализация на клиента: {e}")
-
-        # Показване на историята на чата
-        for message in st.session_state.messages:
-            with st.chat_message(message["role"]):
-                st.markdown(message["content"])
-
-        if prompt := st.chat_input("Напишете вашето съобщение тук..."):
-            st.session_state.messages.append({"role": "user", "content": prompt})
-            with st.chat_message("user"):
-                st.markdown(prompt)
-            
-            if client:
-                with st.chat_message("assistant"):
-                    with st.spinner("Мисля си..."):
-                        try:
-                            response = client.models.generate_content(
-                                model="gemini-2.5-flash",
-                                contents=prompt,
-                            )
-                            bot_response = response.text
-                            st.markdown(bot_response)
-                            st.session_state.messages.append({"role": "assistant", "content": bot_response})
-                        except Exception as e:
-                            error_msg = f"Възникна грешка при връзката с AI: {e}"
-                            st.error(error_msg)
-                            st.session_state.messages.append({"role": "assistant", "content": error_msg})
-            else:
-                warning_msg = "Моля, въведете валиден API ключ, за да продължите."
-                st.warning(warning_msg)
-                st.session_state.messages.append({"role": "assistant", "content": warning_msg})
-                with st.chat_message("assistant"):
-                    st.markdown(warning_msg)
+        bot_response = get_teacher_bot_response(prompt)
+        st.session_state.messages.append({"role": "assistant", "content": bot_response})
+        with st.chat_message("assistant"):
+            st.markdown(bot_response)
 
 elif menu == "👥 Ученици":
     st.title("👥 Управление на Ученици")
@@ -151,10 +160,10 @@ elif menu == "👥 Ученици":
         submit_student = st.form_submit_button("Добави ученик")
         
         if submit_student:
-            if new_student.strip() and new_student not in st.session_state.students:
+            if new_student.strip() and new_student.strip() not in st.session_state.students:
                 st.session_state.students.append(new_student.strip())
-                st.success(f"Ученикът {new_student} е добавен успешно!")
-            elif new_student in st.session_state.students:
+                st.success(f"Ученикът {new_student.strip()} е добавен успешно!")
+            elif new_student.strip() in st.session_state.students:
                 st.warning("Този ученик вече съществува.")
             else:
                 st.error("Моля, въведете валидно име.")
@@ -175,7 +184,7 @@ elif menu == "📝 Оценки":
         with st.form("add_grade_form"):
             selected_student = st.selectbox("Изберете ученик", st.session_state.students)
             subject = st.text_input("Предмет (напр. Български език, Математика)")
-            grade = st.number_input("Оценка", min_value=2.0, max_value=6.0, step=0.5)
+            grade = st.number_input("Оценка", min_value=2.0, max_value=6.0, step=0.5, value=6.0)
             submit_grade = st.form_submit_button("Добави оценка")
             
             if submit_grade:
