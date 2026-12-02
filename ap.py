@@ -3,7 +3,7 @@ import streamlit as st
 import pandas as pd
 from google import genai
 
-# 1. Настройки на страницата (Трябва да е първата Streamlit команда)
+# Настройки на страницата (Трябва да е първата Streamlit команда)
 st.set_page_config(
     page_title="Учителски Асистент", 
     page_icon="📚", 
@@ -11,7 +11,7 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# 2. Персонализиран CSS дизайн за красив външен вид
+# Персонализиран CSS дизайн за красив външен вид
 st.markdown("""
 <style>
     /* Основни цветове и фон */
