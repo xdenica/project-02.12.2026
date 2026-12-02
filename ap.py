@@ -1,7 +1,13 @@
 import os
 import streamlit as st
 import pandas as pd
-from google import genai
+
+# Защитен импорт на Google GenAI, за да се избегне срив при липса на библиотеката
+try:
+    from google import genai
+    GEMINI_AVAILABLE = True
+except ImportError:
+    GEMINI_AVAILABLE = False
 
 # Настройки на страницата (Трябва да е първата Streamlit команда)
 st.set_page_config(
@@ -88,51 +94,54 @@ if menu == "🤖 Чатбот":
     st.title("🤖 Чатбот Асистент за Учители")
     st.markdown("Задайте въпрос относно преподаването, методики или административни задачи.")
     
-    # Вземане на API ключа от системните променливи или чрез поле за въвеждане
-    api_key = os.environ.get("GEMINI_API_KEY")
-    
-    if not api_key:
-        st.warning("⚠️ Моля, въведете вашия Gemini API ключ, за да може чатботът да отговаря.")
-        api_key = st.text_input("Gemini API Key:", type="password")
-
-    client = None
-    if api_key:
-        try:
-            client = genai.Client(api_key=api_key)
-        except Exception as e:
-            st.error(f"Грешка при инициализация на клиента: {e}")
-
-    # Показване на историята на чата
-    for message in st.session_state.messages:
-        with st.chat_message(message["role"]):
-            st.markdown(message["content"])
-
-    if prompt := st.chat_input("Напишете вашето съобщение тук..."):
-        st.session_state.messages.append({"role": "user", "content": prompt})
-        with st.chat_message("user"):
-            st.markdown(prompt)
+    if not GEMINI_AVAILABLE:
+        st.error("⚠️ Библиотеката `google-genai` не е инсталирана или листвана в `requirements.txt`. Моля, добавете `google-genai` към вашите изисквания в Streamlit Cloud.")
+    else:
+        # Вземане на API ключа от системните променливи или чрез поле за въвеждане
+        api_key = os.environ.get("GEMINI_API_KEY")
         
-        if client:
-            with st.chat_message("assistant"):
-                with st.spinner("Мисля си..."):
-                    try:
-                        response = client.models.generate_content(
-                            model="gemini-2.5-flash",
-                            contents=prompt,
-                        )
-                        bot_response = response.text
-                        st.markdown(bot_response)
-                        st.session_state.messages.append({"role": "assistant", "content": bot_response})
-                    except Exception as e:
-                        error_msg = f"Възникна грешка при връзката с AI: {e}"
-                        st.error(error_msg)
-                        st.session_state.messages.append({"role": "assistant", "content": error_msg})
-        else:
-            warning_msg = "Моля, въведете валиден API ключ, за да продължите."
-            st.warning(warning_msg)
-            st.session_state.messages.append({"role": "assistant", "content": warning_msg})
-            with st.chat_message("assistant"):
-                st.markdown(warning_msg)
+        if not api_key:
+            st.warning("⚠️ Моля, въведете вашия Gemini API ключ, за да може чатботът да отговаря.")
+            api_key = st.text_input("Gemini API Key:", type="password")
+
+        client = None
+        if api_key:
+            try:
+                client = genai.Client(api_key=api_key)
+            except Exception as e:
+                st.error(f"Грешка при инициализация на клиента: {e}")
+
+        # Показване на историята на чата
+        for message in st.session_state.messages:
+            with st.chat_message(message["role"]):
+                st.markdown(message["content"])
+
+        if prompt := st.chat_input("Напишете вашето съобщение тук..."):
+            st.session_state.messages.append({"role": "user", "content": prompt})
+            with st.chat_message("user"):
+                st.markdown(prompt)
+            
+            if client:
+                with st.chat_message("assistant"):
+                    with st.spinner("Мисля си..."):
+                        try:
+                            response = client.models.generate_content(
+                                model="gemini-2.5-flash",
+                                contents=prompt,
+                            )
+                            bot_response = response.text
+                            st.markdown(bot_response)
+                            st.session_state.messages.append({"role": "assistant", "content": bot_response})
+                        except Exception as e:
+                            error_msg = f"Възникна грешка при връзката с AI: {e}"
+                            st.error(error_msg)
+                            st.session_state.messages.append({"role": "assistant", "content": error_msg})
+            else:
+                warning_msg = "Моля, въведете валиден API ключ, за да продължите."
+                st.warning(warning_msg)
+                st.session_state.messages.append({"role": "assistant", "content": warning_msg})
+                with st.chat_message("assistant"):
+                    st.markdown(warning_msg)
 
 elif menu == "👥 Ученици":
     st.title("👥 Управление на Ученици")
